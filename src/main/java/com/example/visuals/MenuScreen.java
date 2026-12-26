@@ -12,7 +12,7 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
-        int top = height / 2 - 70;
+        int top = height / 2 - 90;
         Config.Feature[] features = Config.Feature.values();
         for (int i = 0; i < features.length; i++) {
             Config.Feature feature = features[i];
@@ -28,13 +28,13 @@ public class MenuScreen extends Screen {
                 button -> {
                     Config.nextColor();
                     clearAndInit();
-                }).dimensions(width / 2 - 90, top + 104, 180, 20).build());
+                }).dimensions(width / 2 - 90, top + (features.length + 1) / 2 * 24 + 8, 180, 20).build());
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 90,
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 108,
                 0xFF000000 | Config.rgb(0));
     }
 

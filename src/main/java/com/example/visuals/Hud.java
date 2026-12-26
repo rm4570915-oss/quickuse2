@@ -8,9 +8,13 @@ import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.hit.EntityHitResult;
 
+import java.util.ArrayDeque;
 import java.util.Locale;
 
 /** Всё, что рисуется поверх экрана. */
@@ -40,6 +44,81 @@ public final class Hud {
         }
         if (Config.on(Feature.ARMOR)) {
             armor(context, client);
+        }
+        if (Config.on(Feature.EFFECTS)) {
+            effects(context, client);
+        }
+        if (Config.on(Feature.COUNTERS)) {
+            counters(context, client);
+        }
+        if (Config.on(Feature.CPS)) {
+            cps(context, client);
+        }
+        if (Config.on(Feature.DURABILITY)) {
+            durability(context, client);
+        }
+    }
+
+    private static final ArrayDeque<Long> CLICKS = new ArrayDeque<>();
+
+    public static void click() {
+        CLICKS.add(System.currentTimeMillis());
+    }
+
+    private static void cps(DrawContext context, MinecraftClient client) {
+        long limit = System.currentTimeMillis() - 1000;
+        while (!CLICKS.isEmpty() && CLICKS.peek() < limit) {
+            CLICKS.poll();
+        }
+        panel(context, 4, 48, 48, 16);
+        context.drawTextWithShadow(client.textRenderer, "CPS " + CLICKS.size(), 10, 53, 0xFFFFFFFF);
+    }
+
+    private static void effects(DrawContext context, MinecraftClient client) {
+        int y = 60;
+        for (StatusEffectInstance effect : client.player.getStatusEffects()) {
+            int seconds = effect.getDuration() / 20;
+            String time = effect.isInfinite() ? "∞"
+                    : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+            String text = effect.getEffectType().value().getName().getString()
+                    + (effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "") + "  " + time;
+            int w = client.textRenderer.getWidth(text) + 12;
+            int x = context.getScaledWindowWidth() - w - 4;
+            panel(context, x, y, w, 16);
+            // Красным, когда эффект вот-вот закончится
+            int color = !effect.isInfinite() && seconds < 10 ? 0xFFFF5555 : 0xFFFFFFFF;
+            context.drawTextWithShadow(client.textRenderer, text, x + 6, y + 5, color);
+            y += 18;
+        }
+    }
+
+    private static void counters(DrawContext context, MinecraftClient client) {
+        int x = context.getScaledWindowWidth() / 2 - 180;
+        int y = context.getScaledWindowHeight() - 20;
+        for (Item item : new Item[]{Items.TOTEM_OF_UNDYING, Items.GOLDEN_APPLE,
+                Items.ENCHANTED_GOLDEN_APPLE, Items.ENDER_PEARL}) {
+            int count = client.player.getInventory().count(item);
+            if (count == 0) {
+                continue;
+            }
+            ItemStack stack = new ItemStack(item);
+            context.drawItem(stack, x, y);
+            // Заодно показывает перезарядку предмета
+            context.drawStackOverlay(client.textRenderer, stack, x, y, String.valueOf(count));
+            x += 20;
+        }
+    }
+
+    private static void durability(DrawContext context, MinecraftClient client) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = client.player.getEquippedStack(slot);
+            if (!stack.isDamageable() || stack.getMaxDamage() - stack.getDamage() > stack.getMaxDamage() / 10) {
+                continue;
+            }
+            context.drawCenteredTextWithShadow(client.textRenderer,
+                    "Скоро сломается: " + stack.getName().getString(),
+                    context.getScaledWindowWidth() / 2, context.getScaledWindowHeight() / 2 - 40, 0xFFFF5555);
+            return;
         }
     }
 

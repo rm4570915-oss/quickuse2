@@ -20,7 +20,11 @@ public final class Config {
         CROSSHAIR("Красивый прицел"),
         HIT("Частицы при ударе"),
         JUMP("Круг при прыжке"),
-        TRAIL("След за игроком");
+        TRAIL("След за игроком"),
+        EFFECTS("Таймеры эффектов"),
+        COUNTERS("Тотемы, яблоки, жемчуг"),
+        CPS("Счётчик кликов (CPS)"),
+        DURABILITY("Предупреждение о поломке");
 
         public final String title;
 
