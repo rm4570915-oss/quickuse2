@@ -142,11 +142,9 @@ public final class Hud {
     }
 
     private static void panel(DrawContext context, int x, int y, int w, int h) {
-        context.fill(x, y, x + w, y + h, BG);
-        // Цветная полоска сверху
-        for (int i = 0; i < w; i++) {
-            context.fill(x + i, y, x + i + 1, y + 1, 0xFF000000 | Config.rgb(i / 300f));
-        }
+        Draw.round(context, x, y, w, h, 5, 0xE0121215);
+        // Цветная черта слева
+        context.fill(x + 1, y + 4, x + 3, y + h - 4, 0xFF000000 | Config.rgb(y / 300f));
     }
 
     private static void watermark(DrawContext context, MinecraftClient client) {
