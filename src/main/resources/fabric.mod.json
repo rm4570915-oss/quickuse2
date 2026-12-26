@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "id": "visuals",
+  "id": "magmavisuals",
   "version": "${version}",
-  "name": "Visuals",
+  "name": "Magma Visuals",
   "description": "Cosmetic HUD and effects.",
   "environment": "client",
-  "mixins": ["visuals.mixins.json"],
-  "entrypoints": { "client": ["com.example.visuals.VisualsClient"] },
+  "mixins": ["magmavisuals.mixins.json"],
+  "entrypoints": { "client": ["com.magma.visuals.MagmaClient"] },
   "depends": { "fabricloader": ">=0.16.9", "minecraft": "1.21.4", "java": ">=21", "fabric-api": "*" }
 }
