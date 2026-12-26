@@ -32,6 +32,7 @@ public final class Hud {
     private static LivingEntity target;
     private static long targetSeen;
     private static float shownHealth;
+    private static LivingEntity lastShown;
 
     private static Module dragging;
     private static int dragX;
@@ -174,11 +175,13 @@ public final class Hud {
         boolean showMessage = System.currentTimeMillis() - messageTime < 2000;
         String format = Modules.ISLAND.settings.get(0).on() ? "HH:mm:ss" : "HH:mm";
         String text = showMessage ? message : LocalTime.now().format(DateTimeFormatter.ofPattern(format));
-        int w = Draw.width(text) + 28;
+        int w = Math.round(Anim.to("hud.island", Draw.width(text) + 28, 12f));
         place(Modules.ISLAND, (sw - w) / 2, 4, w, 16, (x, y) -> {
             Draw.round(c, x, y, w, 16, 8, 0xF0100C0E);
             Draw.round(c, x + 7, y + 5, 6, 6, 3, Modules.color(0));
+            c.enableScissor(x, y, x + w - 6, y + 16);
             Draw.text(c, text, x + 19, y + 4, 0xFFFFFFFF);
+            c.disableScissor();
         });
     }
 
@@ -198,21 +201,32 @@ public final class Hud {
         // В чате показываем себя, чтобы элемент можно было передвинуть
         LivingEntity shown = target != null ? target
                 : client.currentScreen instanceof ChatScreen ? client.player : null;
-        if (shown == null) {
+        if (shown != null) {
+            lastShown = shown;
+        }
+        float appear = Anim.to("hud.target", shown != null ? 1f : 0f, 12f, 0f);
+        if (appear < 0.05f || lastShown == null || lastShown.getWorld() != client.world) {
             return;
         }
+        LivingEntity drawn = lastShown;
         place(Modules.TARGET, sw / 2 + 16, sh / 2 + 10, 134, 38, (x, y) -> {
+            float scale = 0.6f + 0.4f * appear;
+            c.getMatrices().push();
+            c.getMatrices().translate(x + 67, y + 19, 0);
+            c.getMatrices().scale(scale, scale, 1f);
+            c.getMatrices().translate(-x - 67, -y - 19, 0);
             panel(c, x, y, 134, 38);
-            Draw.text(c, shown.getName().getString(), x + 8, y + 6, 0xFFFFFFFF);
-            String info = String.format(Locale.ROOT, "%.1f HP", shown.getHealth());
+            Draw.text(c, drawn.getName().getString(), x + 8, y + 6, 0xFFFFFFFF);
+            String info = String.format(Locale.ROOT, "%.1f HP", drawn.getHealth());
             if (Modules.TARGET.settings.get(0).on()) {
-                info += String.format(Locale.ROOT, "  %.1f м", client.player.distanceTo(shown));
+                info += String.format(Locale.ROOT, "  %.1f м", client.player.distanceTo(drawn));
             }
             Draw.small(c, info, x + 8, y + 18, 0xFFB8AAA6);
-            shownHealth += (shown.getHealth() - shownHealth) * 0.08f;
-            float part = MathHelper.clamp(shownHealth / shown.getMaxHealth(), 0f, 1f);
+            shownHealth += (drawn.getHealth() - shownHealth) * 0.08f;
+            float part = MathHelper.clamp(shownHealth / drawn.getMaxHealth(), 0f, 1f);
             Draw.round(c, x + 8, y + 28, 118, 5, 2, 0xFF342A2C);
             Draw.round(c, x + 8, y + 28, (int) (118 * part), 5, 2, Modules.color(0));
+            c.getMatrices().pop();
         });
     }
 
@@ -233,13 +247,15 @@ public final class Hud {
             w = Math.max(w, Draw.width(line) + 16);
         }
         int width = w;
-        int h = 18 + lines.size() * 11;
+        int h = Math.round(Anim.to("hud.potions", 18 + lines.size() * 11, 12f, 18));
         place(Modules.POTIONS, sw - width - 4, 60, width, h, (x, y) -> {
             panel(c, x, y, width, h);
             Draw.gradient(c, "Зелья", x + 8, y + 5);
+            c.enableScissor(x, y, x + width, y + h);
             for (int i = 0; i < lines.size(); i++) {
                 Draw.text(c, lines.get(i), x + 8, y + 17 + i * 11, 0xFFFFFFFF);
             }
+            c.disableScissor();
         });
     }
 
@@ -273,7 +289,8 @@ public final class Hud {
     }
 
     private static void key(DrawContext c, String label, KeyBinding binding, int x, int y, int w) {
-        Draw.round(c, x, y, w, 20, 4, binding.isPressed() ? Modules.color(x / 300f) : BG);
+        float press = Anim.to("hud.key." + label, binding.isPressed() ? 1f : 0f, 18f);
+        Draw.round(c, x, y, w, 20, 4, Anim.mix(BG, Modules.color(x / 300f), press));
         Draw.text(c, label, x + (w - Draw.width(label)) / 2, y + 6, 0xFFFFFFFF);
     }
 

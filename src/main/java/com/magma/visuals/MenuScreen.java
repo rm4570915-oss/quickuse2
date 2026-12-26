@@ -27,6 +27,7 @@ public class MenuScreen extends Screen {
 
     public MenuScreen() {
         super(Text.literal("Magma Visuals"));
+        Anim.reset("menu.");
     }
 
     private int left() {
@@ -68,7 +69,12 @@ public class MenuScreen extends Screen {
         renderBackground(c, mouseX, mouseY, delta);
         float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 200f);
         c.getMatrices().push();
-        c.getMatrices().translate(0, (1f - open) * (1f - open) * 30, 0);
+        float t = open - 1f;
+        float pop = 1f + 2.2f * t * t * t + 1.2f * t * t; // чуть «перелетает» и возвращается
+        float scale = 0.85f + 0.15f * pop;
+        c.getMatrices().translate(width / 2f, height / 2f, 0);
+        c.getMatrices().scale(scale, scale, 1f);
+        c.getMatrices().translate(-width / 2f, -height / 2f, 0);
         int x = left();
         int y = top();
 
@@ -78,10 +84,18 @@ public class MenuScreen extends Screen {
 
         for (int i = 0; i < TABS.length; i++) {
             int tx = x + 10 + i * 81;
-            int color = i == tab ? Modules.color(0)
-                    : inside(mouseX, mouseY, tx, y + 23, 77, 17) ? 0xFF2C2326 : 0xFF1C1619;
-            Draw.round(c, tx, y + 23, 77, 17, 8, color);
-            Draw.text(c, TABS[i], tx + (77 - Draw.width(TABS[i])) / 2, y + 28, 0xFFFFFFFF);
+            float hover = Anim.to("menu.tab" + i,
+                    inside(mouseX, mouseY, tx, y + 23, 77, 17) ? 1f : 0f, 14f);
+            Draw.round(c, tx, y + 23, 77, 17, 8, Anim.mix(0xFF1C1619, 0xFF2C2326, hover));
+        }
+        float pill = Anim.to("menu.pill", tab * 81, 16f);
+        Draw.round(c, x + 10 + Math.round(pill), y + 23, 77, 17, 8, Modules.color(0));
+        for (int i = 0; i < TABS.length; i++) {
+            Draw.text(c, TABS[i], x + 10 + i * 81 + (77 - Draw.width(TABS[i])) / 2, y + 28, 0xFFFFFFFF);
+        }
+        // Бегущая полоска цвета темы под заголовком
+        for (int i = 0; i < W - 24; i++) {
+            c.fill(x + 12 + i, y + 19, x + 13 + i, y + 20, Modules.color(i / 300f));
         }
 
         if (opened != null) {
@@ -107,14 +121,23 @@ public class MenuScreen extends Screen {
                 Module m = page.get(i);
                 int cx = cardX(i);
                 int cy = cardY(i);
-                Draw.round(c, cx, cy, CARD_W, CARD_H, 6,
-                        inside(mouseX, mouseY, cx, cy, CARD_W, CARD_H) ? 0xFF2C2326 : 0xFF1C1619);
-                if (m.enabled) {
-                    c.fill(cx + 1, cy + 6, cx + 3, cy + CARD_H - 6, Modules.color(i * 0.05f));
+                float slide = Anim.to("menu.card" + tab + "." + i, 1f, 16f - i, 0f);
+                float hover = Anim.to("menu.hover." + m.id,
+                        inside(mouseX, mouseY, cx, cy, CARD_W, CARD_H) ? 1f : 0f, 14f);
+                float on = Anim.to("menu.on." + m.id, m.enabled ? 1f : 0f, 14f);
+                c.getMatrices().push();
+                c.getMatrices().translate((1f - slide) * 24f, -hover, 0);
+                Draw.round(c, cx, cy, CARD_W, CARD_H, 6, Anim.mix(0xFF1C1619, 0xFF2C2326, hover));
+                int bar = Math.round((CARD_H - 12) * on);
+                if (bar > 0) {
+                    int by = cy + CARD_H / 2 - bar / 2;
+                    c.fill(cx + 1, by, cx + 3, by + bar, Modules.color(i * 0.05f));
                 }
-                Draw.text(c, m.name, cx + 9, cy + 4, m.enabled ? 0xFFFFFFFF : 0xFF9A8E8B);
-                Draw.small(c, m.about, cx + 9, cy + 16, 0xFF75696A);
-                toggle(c, cx + CARD_W - 27, cy + 7, m.enabled);
+                Draw.text(c, m.name, cx + 9 + Math.round(hover * 2), cy + 4,
+                        Anim.mix(0xFF9A8E8B, 0xFFFFFFFF, on));
+                Draw.small(c, m.about, cx + 9 + Math.round(hover * 2), cy + 16, 0xFF75696A);
+                toggle(c, m.id, cx + CARD_W - 27, cy + 7, m.enabled);
+                c.getMatrices().pop();
             }
         }
         Draw.small(c, "ЛКМ - вкл/выкл   ПКМ - настройки   HUD двигается при открытом чате",
@@ -122,9 +145,10 @@ public class MenuScreen extends Screen {
         c.getMatrices().pop();
     }
 
-    private void toggle(DrawContext c, int x, int y, boolean on) {
-        Draw.round(c, x, y, 20, 10, 5, on ? Modules.color(0) : 0xFF3A3033);
-        Draw.round(c, x + (on ? 11 : 1), y + 1, 8, 8, 4, 0xFFFFFFFF);
+    private void toggle(DrawContext c, String id, int x, int y, boolean on) {
+        float t = Anim.to("menu.knob." + id, on ? 1f : 0f, 18f);
+        Draw.round(c, x, y, 20, 10, 5, Anim.mix(0xFF3A3033, Modules.color(0), t));
+        Draw.round(c, x + 1 + Math.round(10 * t), y + 1, 8, 8, 4, 0xFFFFFFFF);
     }
 
     private void settings(DrawContext c, int mouseX, int mouseY) {
@@ -146,13 +170,14 @@ public class MenuScreen extends Screen {
             Draw.round(c, x, sy, W - 20, 25, 6, 0xFF1C1619);
             if (s.isBool()) {
                 Draw.text(c, s.name, x + 9, sy + 9, 0xFFFFFFFF);
-                toggle(c, x + W - 50, sy + 7, s.on());
+                toggle(c, opened.id + "." + s.id, x + W - 50, sy + 7, s.on());
             } else {
                 String value = s.value == Math.round(s.value)
                         ? Integer.toString(Math.round(s.value)) : String.format("%.1f", s.value);
                 Draw.text(c, s.name + ": " + value, x + 9, sy + 5, 0xFFFFFFFF);
                 int bar = W - 38;
-                int filled = (int) (bar * (s.value - s.min) / (s.max - s.min));
+                int filled = Math.round(Anim.to("menu.bar." + opened.id + "." + s.id,
+                        bar * (s.value - s.min) / (s.max - s.min), 20f));
                 Draw.round(c, x + 9, sy + 17, bar, 4, 2, 0xFF3A3033);
                 Draw.round(c, x + 9, sy + 17, filled, 4, 2, Modules.color(0));
                 Draw.round(c, x + 6 + filled, sy + 15, 7, 7, 3, 0xFFFFFFFF);
