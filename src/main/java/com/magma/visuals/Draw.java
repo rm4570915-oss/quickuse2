@@ -2,31 +2,62 @@ package com.magma.visuals;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.Style;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 public final class Draw {
+    private static final Style FONT = Style.EMPTY.withFont(Identifier.of("magmavisuals", "ui"));
+
     private Draw() {
     }
 
-    /** Прямоугольник со скруглёнными углами. */
+    /** Скруглённый прямоугольник со сглаженными краями (рисуется в пикселях экрана). */
     public static void round(DrawContext c, int x, int y, int w, int h, int radius, int color) {
-        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        float p = (float) (c.getMatrices().peek().getPositionMatrix().m00()
+                * MinecraftClient.getInstance().getWindow().getScaleFactor());
+        if (p <= 0) {
+            p = 1;
+        }
+        int pw = Math.round(w * p);
+        int ph = Math.round(h * p);
+        int r = Math.max(0, Math.min(Math.round(radius * p), Math.min(pw, ph) / 2));
+        c.getMatrices().push();
+        c.getMatrices().translate(x, y, 0);
+        c.getMatrices().scale(1f / p, 1f / p, 1f);
+        int alpha = color >>> 24;
         for (int i = 0; i < r; i++) {
             double d = r - i - 0.5;
-            int inset = (int) Math.round(r - Math.sqrt(r * r - d * d));
-            c.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
-            c.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
+            double inset = r - Math.sqrt((double) r * r - d * d);
+            int full = (int) Math.ceil(inset);
+            int edge = ((int) (alpha * (full - inset)) << 24) | (color & 0xFFFFFF);
+            for (int row : new int[]{i, ph - i - 1}) {
+                c.fill(full, row, pw - full, row + 1, color);
+                if (full > 0 && (edge >>> 24) > 3) {
+                    c.fill(full - 1, row, full, row + 1, edge);
+                    c.fill(pw - full, row, pw - full + 1, row + 1, edge);
+                }
+            }
         }
-        c.fill(x, y + r, x + w, y + h - r, color);
+        c.fill(0, r, pw, ph - r, color);
+        c.getMatrices().pop();
+    }
+
+    private static Text styled(String s) {
+        return Text.literal(s).setStyle(FONT);
     }
 
     public static void text(DrawContext c, String s, int x, int y, int color) {
-        c.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, s, x, y, color);
+        c.drawText(MinecraftClient.getInstance().textRenderer, styled(s), x, y, color, false);
     }
 
     public static void small(DrawContext c, String s, int x, int y, int color) {
         c.getMatrices().push();
         c.getMatrices().translate(x, y, 0);
-        c.getMatrices().scale(0.7f, 0.7f, 1f);
+        c.getMatrices().scale(0.8f, 0.8f, 1f);
         text(c, s, 0, 0, color);
         c.getMatrices().pop();
     }
@@ -41,6 +72,6 @@ public final class Draw {
     }
 
     public static int width(String s) {
-        return MinecraftClient.getInstance().textRenderer.getWidth(s);
+        return MinecraftClient.getInstance().textRenderer.getWidth(styled(s));
     }
 }

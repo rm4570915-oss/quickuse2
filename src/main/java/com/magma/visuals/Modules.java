@@ -52,6 +52,8 @@ public final class Modules {
     public static final Module CPS = add("cps", "CPS", "Клики в секунду", Category.HUD, false);
     public static final Module COMPASS = add("compass", "Компас", "Стороны света", Category.HUD, false);
 
+    public static final Module INVENTORY = add("inventory", "Инвентарь", "Содержимое рюкзака", Category.HUD, false);
+
     public static final String[] THEMES = {"Магма", "Аметист", "Лёд", "Изумруд", "Сакура"};
     private static final int[][] COLORS = {
             {0xFF3D00, 0xFFB300}, {0x7B2FFF, 0xE05CFF}, {0x0090FF, 0x6FF0FF},

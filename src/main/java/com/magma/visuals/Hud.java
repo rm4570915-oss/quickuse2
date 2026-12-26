@@ -24,7 +24,7 @@ import java.util.Locale;
 
 /** Элементы на экране. Перетаскиваются мышью, пока открыт чат. */
 public final class Hud {
-    private static final int BG = 0xE0141012;
+    private static final int BG = 0xE6181B29;
     private static final ArrayDeque<Long> CLICKS = new ArrayDeque<>();
 
     private static String message = "";
@@ -92,8 +92,8 @@ public final class Hud {
     }
 
     private static void panel(DrawContext c, int x, int y, int w, int h) {
-        Draw.round(c, x, y, w, h, 6, BG);
-        c.fill(x + 1, y + 4, x + 3, y + h - 4, Modules.color(y / 300f));
+        Draw.round(c, x, y, w, h, 7, BG);
+        Draw.round(c, x + 2, y + 5, 2, h - 10, 1, Modules.color(y / 300f));
     }
 
     public static void render(DrawContext c) {
@@ -108,26 +108,22 @@ public final class Hud {
             island(c, sw);
         }
         if (Modules.WATERMARK.enabled) {
-            PlayerListEntry entry = client.player.networkHandler.getPlayerListEntry(client.player.getUuid());
-            String info = client.getCurrentFps() + " fps  " + (entry == null ? 0 : entry.getLatency()) + " ms";
-            int w = Draw.width("Magma Visuals") + Draw.width(info) + 24;
-            place(Modules.WATERMARK, 4, 4, w, 18, (x, y) -> {
-                panel(c, x, y, w, 18);
-                Draw.gradient(c, "Magma Visuals", x + 8, y + 5);
-                Draw.text(c, info, x + 16 + Draw.width("Magma Visuals"), y + 5, 0xFFB8AAA6);
-            });
+            watermark(c, client);
+        }
+        if (Modules.INVENTORY.enabled) {
+            inventory(c, client, sw, sh);
         }
         if (Modules.COORDS.enabled) {
             String pos = String.format(Locale.ROOT, "XYZ %.0f %.0f %.0f",
                     client.player.getX(), client.player.getY(), client.player.getZ());
-            simple(c, Modules.COORDS, 4, 26, pos);
+            simple(c, Modules.COORDS, 4, 40, pos);
         }
         if (Modules.CPS.enabled) {
             long limit = System.currentTimeMillis() - 1000;
             while (!CLICKS.isEmpty() && CLICKS.peek() < limit) {
                 CLICKS.poll();
             }
-            simple(c, Modules.CPS, 4, 46, "CPS " + CLICKS.size());
+            simple(c, Modules.CPS, 4, 60, "CPS " + CLICKS.size());
         }
         if (Modules.TARGET.enabled) {
             target(c, client, sw, sh);
@@ -163,6 +159,59 @@ public final class Hud {
                 GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
     }
 
+    private static int chipWidth(String text) {
+        return Draw.width(text) + 20;
+    }
+
+    /** Плашка с цветной точкой. */
+    private static int chip(DrawContext c, int x, int y, String text) {
+        int w = chipWidth(text);
+        Draw.round(c, x, y, w, 15, 5, 0xE6181B29);
+        Draw.round(c, x + 6, y + 6, 4, 4, 2, Modules.color(x / 400f));
+        Draw.text(c, text, x + 14, y + 4, 0xFFFFFFFF);
+        return w + 3;
+    }
+
+    private static void watermark(DrawContext c, MinecraftClient client) {
+        PlayerListEntry entry = client.player.networkHandler.getPlayerListEntry(client.player.getUuid());
+        String[] first = {"Magma", client.getCurrentFps() + " Fps",
+                LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")),
+                client.player.getName().getString()};
+        double dx = client.player.getX() - client.player.prevX;
+        double dz = client.player.getZ() - client.player.prevZ;
+        String[] second = {(entry == null ? 0 : entry.getLatency()) + " ms",
+                String.format(Locale.ROOT, "%.2f BPS", Math.sqrt(dx * dx + dz * dz) * 20)};
+        int w = 0;
+        for (String text : first) {
+            w += chipWidth(text) + 3;
+        }
+        place(Modules.WATERMARK, 4, 4, w, 33, (x, y) -> {
+            int cx = x;
+            for (String text : first) {
+                cx += chip(c, cx, y, text);
+            }
+            cx = x;
+            for (String text : second) {
+                cx += chip(c, cx, y + 18, text);
+            }
+        });
+    }
+
+    private static void inventory(DrawContext c, MinecraftClient client, int sw, int sh) {
+        place(Modules.INVENTORY, sw - 174, sh / 2 + 20, 170, 74, (x, y) -> {
+            panel(c, x, y, 170, 74);
+            Draw.text(c, "Инвентарь", x + 8, y + 5, 0xFFFFFFFF);
+            for (int i = 0; i < 27; i++) {
+                int sx = x + 4 + (i % 9) * 18;
+                int sy = y + 17 + (i / 9) * 18;
+                Draw.round(c, sx, sy, 17, 17, 3, 0x40FFFFFF);
+                ItemStack stack = client.player.getInventory().getStack(9 + i);
+                c.drawItem(stack, sx, sy);
+                c.drawStackOverlay(client.textRenderer, stack, sx, sy);
+            }
+        });
+    }
+
     private static void simple(DrawContext c, Module m, int defX, int defY, String text) {
         int w = Draw.width(text) + 16;
         place(m, defX, defY, w, 17, (x, y) -> {
@@ -177,7 +226,7 @@ public final class Hud {
         String text = showMessage ? message : LocalTime.now().format(DateTimeFormatter.ofPattern(format));
         int w = Math.round(Anim.to("hud.island", Draw.width(text) + 28, 12f));
         place(Modules.ISLAND, (sw - w) / 2, 4, w, 16, (x, y) -> {
-            Draw.round(c, x, y, w, 16, 8, 0xF0100C0E);
+            Draw.round(c, x, y, w, 16, 8, 0xF0181B29);
             Draw.round(c, x + 7, y + 5, 6, 6, 3, Modules.color(0));
             c.enableScissor(x, y, x + w - 6, y + 16);
             Draw.text(c, text, x + 19, y + 4, 0xFFFFFFFF);

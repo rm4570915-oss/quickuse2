@@ -4,59 +4,83 @@ import com.magma.visuals.Module.Category;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.Window;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** Меню: вкладки, модули в две колонки, правый клик открывает настройки. */
+/** Колонки по разделам, настройки раскрываются под модулем, снизу поиск. */
 public class MenuScreen extends Screen {
-    private static final int W = 340;
-    private static final int H = 222;
-    private static final int CARD_W = 156;
-    private static final int CARD_H = 25;
-    private static final int ROWS = 6;
-    private static final String[] TABS = {"Визуал", "Утилиты", "HUD", "Темы"};
+    private static final int COL_W = 112;
+    private static final int COL_H = 230;
+    private static final int GAP = 8;
+    private static final String[] TITLES = {"Визуал", "Утилиты", "HUD", "Темы"};
 
-    private static int tab;
-    private int scroll;
-    private Module opened;
+    private static final int PANEL = 0xF2181B29;
+    private static final int BORDER = 0xF2272B40;
+    private static final int ROW = 0xFF202438;
+    private static final int HOVER = 0xFF2A2F48;
+    private static final int ON = 0xFF353B5C;
+    private static final int GREY = 0xFF8A8FA8;
+
+    /** Область, по которой можно щёлкнуть; заполняется во время отрисовки. */
+    private record Hit(int x, int y, int w, int h, Click click) {
+    }
+
+    private interface Click {
+        void run(int button);
+    }
+
+    private final List<Hit> hits = new ArrayList<>();
+    private final float[] scroll = new float[4];
+    private final int[] maxScroll = new int[4];
+    private String search = "";
+    private Module expanded;
+    private Module binding;
     private Setting slider;
-    private boolean binding;
-    private final long openedAt = System.currentTimeMillis();
+    private int sliderX;
+    private int sliderW;
+    private String tooltip;
 
     public MenuScreen() {
         super(Text.literal("Magma Visuals"));
         Anim.reset("menu.");
     }
 
-    private int left() {
-        return (width - W) / 2;
+    /** Меню одного размера на экране при любом "масштабе интерфейса". */
+    private float scale() {
+        Window window = client.getWindow();
+        float pixels = Math.max(1.5f, Math.min(window.getFramebufferWidth() / 820f,
+                window.getFramebufferHeight() / 500f));
+        pixels = Math.min(pixels, window.getFramebufferWidth() / 490f);
+        return (float) (pixels / window.getScaleFactor());
     }
 
-    private int top() {
-        return (height - H) / 2;
+    private int viewWidth() {
+        return Math.round(width / scale());
+    }
+
+    private int viewHeight() {
+        return Math.round(height / scale());
+    }
+
+    private int columnX(int column) {
+        return (viewWidth() - (COL_W * 4 + GAP * 3)) / 2 + column * (COL_W + GAP);
+    }
+
+    private int columnY() {
+        return (viewHeight() - COL_H - 30) / 2;
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    private List<Module> page() {
-        Category category = Category.values()[tab];
-        return Modules.ALL.stream().filter(m -> m.category == category).toList();
-    }
-
-    private int cardX(int i) {
-        return left() + 10 + (i % 2) * (CARD_W + 8);
-    }
-
-    private int cardY(int i) {
-        return top() + 46 + (i / 2 - scroll) * (CARD_H + 3);
-    }
-
-    private boolean visible(int i) {
-        return i / 2 >= scroll && i / 2 < scroll + ROWS;
+    private static void center(DrawContext c, String s, int x, int y, int color) {
+        Draw.text(c, s, x - Draw.width(s) / 2, y, color);
     }
 
     @Override
@@ -67,182 +91,193 @@ public class MenuScreen extends Screen {
     @Override
     public void render(DrawContext c, int mouseX, int mouseY, float delta) {
         renderBackground(c, mouseX, mouseY, delta);
-        float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 200f);
+        float s = scale();
+        int mx = Math.round(mouseX / s);
+        int my = Math.round(mouseY / s);
+        hits.clear();
+        tooltip = null;
+
         c.getMatrices().push();
-        float t = open - 1f;
-        float pop = 1f + 2.2f * t * t * t + 1.2f * t * t; // чуть «перелетает» и возвращается
-        float scale = 0.85f + 0.15f * pop;
-        c.getMatrices().translate(width / 2f, height / 2f, 0);
-        c.getMatrices().scale(scale, scale, 1f);
-        c.getMatrices().translate(-width / 2f, -height / 2f, 0);
-        int x = left();
-        int y = top();
-
-        Draw.round(c, x - 1, y - 1, W + 2, H + 2, 11, 0xFF3A2620);
-        Draw.round(c, x, y, W, H, 10, 0xFF120E10);
-        Draw.gradient(c, "MAGMA VISUALS", x + 12, y + 8);
-
-        for (int i = 0; i < TABS.length; i++) {
-            int tx = x + 10 + i * 81;
-            float hover = Anim.to("menu.tab" + i,
-                    inside(mouseX, mouseY, tx, y + 23, 77, 17) ? 1f : 0f, 14f);
-            Draw.round(c, tx, y + 23, 77, 17, 8, Anim.mix(0xFF1C1619, 0xFF2C2326, hover));
+        c.getMatrices().scale(s, s, 1f);
+        for (int i = 0; i < 4; i++) {
+            column(c, i, mx, my, s);
         }
-        float pill = Anim.to("menu.pill", tab * 81, 16f);
-        Draw.round(c, x + 10 + Math.round(pill), y + 23, 77, 17, 8, Modules.color(0));
-        for (int i = 0; i < TABS.length; i++) {
-            Draw.text(c, TABS[i], x + 10 + i * 81 + (77 - Draw.width(TABS[i])) / 2, y + 28, 0xFFFFFFFF);
+        searchBox(c);
+        if (tooltip != null) {
+            int w = Draw.width(tooltip) + 14;
+            int x = (viewWidth() - w) / 2;
+            int y = columnY() - 22;
+            Draw.round(c, x, y, w, 16, 6, PANEL);
+            Draw.text(c, tooltip, x + 7, y + 4, 0xFFFFFFFF);
         }
-        // Бегущая полоска цвета темы под заголовком
-        for (int i = 0; i < W - 24; i++) {
-            c.fill(x + 12 + i, y + 19, x + 13 + i, y + 20, Modules.color(i / 300f));
-        }
-
-        if (opened != null) {
-            settings(c, mouseX, mouseY);
-        } else if (tab == 3) {
-            for (int i = 0; i < Modules.THEMES.length; i++) {
-                int cx = cardX(i);
-                int cy = cardY(i);
-                if (i == Modules.theme) {
-                    Draw.round(c, cx - 1, cy - 1, CARD_W + 2, CARD_H + 2, 7, Modules.color(0));
-                }
-                Draw.round(c, cx, cy, CARD_W, CARD_H, 6, 0xFF1C1619);
-                Draw.text(c, Modules.THEMES[i], cx + 9, cy + 9, 0xFFFFFFFF);
-                Draw.round(c, cx + CARD_W - 40, cy + 7, 11, 11, 5, Modules.color(i, 0.75f));
-                Draw.round(c, cx + CARD_W - 24, cy + 7, 11, 11, 5, Modules.color(i, 0.25f));
-            }
-        } else {
-            List<Module> page = page();
-            for (int i = 0; i < page.size(); i++) {
-                if (!visible(i)) {
-                    continue;
-                }
-                Module m = page.get(i);
-                int cx = cardX(i);
-                int cy = cardY(i);
-                float slide = Anim.to("menu.card" + tab + "." + i, 1f, 16f - i, 0f);
-                float hover = Anim.to("menu.hover." + m.id,
-                        inside(mouseX, mouseY, cx, cy, CARD_W, CARD_H) ? 1f : 0f, 14f);
-                float on = Anim.to("menu.on." + m.id, m.enabled ? 1f : 0f, 14f);
-                c.getMatrices().push();
-                c.getMatrices().translate((1f - slide) * 24f, -hover, 0);
-                Draw.round(c, cx, cy, CARD_W, CARD_H, 6, Anim.mix(0xFF1C1619, 0xFF2C2326, hover));
-                int bar = Math.round((CARD_H - 12) * on);
-                if (bar > 0) {
-                    int by = cy + CARD_H / 2 - bar / 2;
-                    c.fill(cx + 1, by, cx + 3, by + bar, Modules.color(i * 0.05f));
-                }
-                Draw.text(c, m.name, cx + 9 + Math.round(hover * 2), cy + 4,
-                        Anim.mix(0xFF9A8E8B, 0xFFFFFFFF, on));
-                Draw.small(c, m.about, cx + 9 + Math.round(hover * 2), cy + 16, 0xFF75696A);
-                toggle(c, m.id, cx + CARD_W - 27, cy + 7, m.enabled);
-                c.getMatrices().pop();
-            }
-        }
-        Draw.small(c, "ЛКМ - вкл/выкл   ПКМ - настройки   HUD двигается при открытом чате",
-                x + 12, y + H - 10, 0xFF75696A);
         c.getMatrices().pop();
     }
 
-    private void toggle(DrawContext c, String id, int x, int y, boolean on) {
-        float t = Anim.to("menu.knob." + id, on ? 1f : 0f, 18f);
-        Draw.round(c, x, y, 20, 10, 5, Anim.mix(0xFF3A3033, Modules.color(0), t));
-        Draw.round(c, x + 1 + Math.round(10 * t), y + 1, 8, 8, 4, 0xFFFFFFFF);
+    private void column(DrawContext c, int column, int mx, int my, float s) {
+        float appear = Anim.to("menu.col" + column, 1f, 14f - column * 2, 0f);
+        int x = columnX(column);
+        int y = columnY() + Math.round((1f - appear) * 40);
+
+        Draw.round(c, x - 1, y - 1, COL_W + 2, COL_H + 2, 13, BORDER);
+        Draw.round(c, x, y, COL_W, COL_H, 12, PANEL);
+        for (int i = 0; i < 3; i++) {
+            Draw.round(c, x + 9, y + 9 + i * 3, 2, 1, 0, Modules.color(i * 0.1f));
+            Draw.round(c, x + 12, y + 9 + i * 3, 6, 1, 0, 0xFFFFFFFF);
+        }
+        center(c, TITLES[column], x + COL_W / 2, y + 9, 0xFFFFFFFF);
+
+        int top = y + 26;
+        int bottom = y + COL_H - 8;
+        scroll[column] = Math.max(0, Math.min(maxScroll[column], scroll[column]));
+        float offset = Anim.to("menu.scroll" + column, scroll[column], 18f);
+
+        // Обрезка задаётся в обычных координатах интерфейса, без нашего масштаба
+        c.getMatrices().pop();
+        c.enableScissor(Math.round(x * s), Math.round(top * s),
+                Math.round((x + COL_W) * s), Math.round(bottom * s));
+        c.getMatrices().push();
+        c.getMatrices().scale(s, s, 1f);
+
+        int cursor = top - Math.round(offset);
+        if (column == 3) {
+            for (int i = 0; i < Modules.THEMES.length; i++) {
+                int index = i;
+                boolean active = i == Modules.theme;
+                boolean hover = inside(mx, my, x + 6, cursor, COL_W - 12, 18);
+                Draw.round(c, x + 6, cursor, COL_W - 12, 18, 7, active ? ON : hover ? HOVER : ROW);
+                Draw.text(c, Modules.THEMES[i], x + 13, cursor + 5, active ? 0xFFFFFFFF : GREY);
+                Draw.round(c, x + COL_W - 30, cursor + 5, 8, 8, 4, Modules.color(i, 0.75f));
+                Draw.round(c, x + COL_W - 19, cursor + 5, 8, 8, 4, Modules.color(i, 0.25f));
+                hit(x + 6, cursor, COL_W - 12, 18, top, bottom, button -> {
+                    Modules.theme = index;
+                    Modules.save();
+                });
+                cursor += 21;
+            }
+        } else {
+            Category category = Category.values()[column];
+            for (Module m : Modules.ALL) {
+                if (m.category == category && m.name.toLowerCase(Locale.ROOT).contains(search)) {
+                    cursor = row(c, m, x + 6, cursor, mx, my, top, bottom) + 3;
+                }
+            }
+        }
+        c.disableScissor();
+        maxScroll[column] = Math.max(0, cursor + Math.round(offset) - bottom);
     }
 
-    private void settings(DrawContext c, int mouseX, int mouseY) {
-        int x = left() + 10;
-        int y = top() + 46;
-        Draw.round(c, x, y, 60, 17, 6, inside(mouseX, mouseY, x, y, 60, 17) ? 0xFF2C2326 : 0xFF1C1619);
-        Draw.text(c, "< Назад", x + 9, y + 5, 0xFFFFFFFF);
-        Draw.text(c, opened.name, x + 70, y + 5, Modules.color(0));
-
-        Draw.round(c, x, y + 22, W - 20, 22, 6, 0xFF1C1619);
-        String key = binding ? "нажмите клавишу (Esc - убрать)"
-                : opened.key < 0 ? "нет"
-                : InputUtil.fromKeyCode(opened.key, 0).getLocalizedText().getString();
-        Draw.text(c, "Клавиша: " + key, x + 9, y + 29, 0xFFFFFFFF);
-
-        for (int i = 0; i < opened.settings.size(); i++) {
-            Setting s = opened.settings.get(i);
-            int sy = y + 48 + i * 28;
-            Draw.round(c, x, sy, W - 20, 25, 6, 0xFF1C1619);
-            if (s.isBool()) {
-                Draw.text(c, s.name, x + 9, sy + 9, 0xFFFFFFFF);
-                toggle(c, opened.id + "." + s.id, x + W - 50, sy + 7, s.on());
-            } else {
-                String value = s.value == Math.round(s.value)
-                        ? Integer.toString(Math.round(s.value)) : String.format("%.1f", s.value);
-                Draw.text(c, s.name + ": " + value, x + 9, sy + 5, 0xFFFFFFFF);
-                int bar = W - 38;
-                int filled = Math.round(Anim.to("menu.bar." + opened.id + "." + s.id,
-                        bar * (s.value - s.min) / (s.max - s.min), 20f));
-                Draw.round(c, x + 9, sy + 17, bar, 4, 2, 0xFF3A3033);
-                Draw.round(c, x + 9, sy + 17, filled, 4, 2, Modules.color(0));
-                Draw.round(c, x + 6 + filled, sy + 15, 7, 7, 3, 0xFFFFFFFF);
-            }
+    private void hit(int x, int y, int w, int h, int top, int bottom, Click click) {
+        int from = Math.max(y, top);
+        int to = Math.min(y + h, bottom);
+        if (to > from) {
+            hits.add(new Hit(x, from, w, to - from, click));
         }
     }
 
-    private void slide(double mouseX) {
-        float part = (float) ((mouseX - left() - 19) / (W - 38));
+    /** Строка модуля вместе с раскрытыми настройками; возвращает нижнюю границу. */
+    private int row(DrawContext c, Module m, int x, int y, int mx, int my, int top, int bottom) {
+        int w = COL_W - 12;
+        boolean open = expanded == m;
+        int full = 18 + 16;
+        for (Setting setting : m.settings) {
+            full += setting.isBool() ? 16 : 24;
+        }
+        int h = Math.round(Anim.to("menu.h." + m.id, open ? full + 3 : 18, 18f, 18));
+        boolean hover = inside(mx, my, x, y, w, 18) && my >= top && my < bottom;
+        float glow = Anim.to("menu.hover." + m.id, hover ? 1f : 0f, 14f);
+        float on = Anim.to("menu.on." + m.id, m.enabled ? 1f : 0f, 14f);
+        if (hover) {
+            tooltip = m.about;
+        }
+
+        Draw.round(c, x, y, w, h, 7, Anim.mix(Anim.mix(ROW, HOVER, glow), ON, on));
+        int shift = Math.round(glow * 2);
+        Draw.text(c, m.name, x + 7 + shift, y + 5, Anim.mix(GREY, 0xFFFFFFFF, on));
+        if (m.enabled) {
+            Draw.round(c, x + w - 17, y + 8, 3, 3, 1, Modules.color(0));
+        }
+        Draw.text(c, open ? "˅" : "›", x + w - 9, y + 4, 0xFFFFFFFF);
+        hit(x, y, w, 18, top, bottom, button -> {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || (button == 0 && mx >= x + w - 13)) {
+                expanded = expanded == m ? null : m;
+                binding = null;
+            } else if (button == 0) {
+                m.toggle();
+            }
+        });
+
+        int sy = y + 20;
+        int end = y + h;
+        if (h > 20) {
+            String key = binding == m ? "..." : m.key < 0 ? "нет"
+                    : InputUtil.fromKeyCode(m.key, 0).getLocalizedText().getString();
+            if (sy + 14 <= end) {
+                Draw.small(c, "Клавиша", x + 7, sy + 3, GREY);
+                Draw.small(c, key, x + w - 8 - Math.round(Draw.width(key) * 0.8f), sy + 3, 0xFFFFFFFF);
+                hit(x, sy, w, 14, top, bottom, button -> binding = m);
+            }
+            sy += 16;
+            for (Setting setting : m.settings) {
+                int height = setting.isBool() ? 16 : 24;
+                if (sy + height - 2 > end) {
+                    break;
+                }
+                if (setting.isBool()) {
+                    Draw.small(c, setting.name, x + 7, sy + 3, GREY);
+                    float t = Anim.to("menu.knob." + m.id + setting.id, setting.on() ? 1f : 0f, 18f);
+                    Draw.round(c, x + w - 24, sy + 2, 17, 9, 4, Anim.mix(0xFF3A3F58, Modules.color(0), t));
+                    Draw.round(c, x + w - 23 + Math.round(8 * t), sy + 3, 7, 7, 3, 0xFFFFFFFF);
+                    hit(x, sy, w, 14, top, bottom, button -> {
+                        setting.set(setting.on() ? 0 : 1);
+                        Modules.save();
+                    });
+                } else {
+                    String value = setting.value == Math.round(setting.value)
+                            ? Integer.toString(Math.round(setting.value))
+                            : String.format(Locale.ROOT, "%.1f", setting.value);
+                    Draw.small(c, setting.name, x + 7, sy + 1, GREY);
+                    Draw.small(c, value, x + w - 8 - Math.round(Draw.width(value) * 0.8f), sy + 1, 0xFFFFFFFF);
+                    int bar = w - 14;
+                    int filled = Math.round(bar * (setting.value - setting.min) / (setting.max - setting.min));
+                    Draw.round(c, x + 7, sy + 14, bar, 3, 1, 0xFF3A3F58);
+                    Draw.round(c, x + 7, sy + 14, filled, 3, 1, Modules.color(0));
+                    Draw.round(c, x + 4 + filled, sy + 12, 7, 7, 3, 0xFFFFFFFF);
+                    hit(x, sy + 9, w, 13, top, bottom, button -> {
+                        slider = setting;
+                        sliderX = x + 7;
+                        sliderW = bar;
+                        slide(mx);
+                    });
+                }
+                sy += height;
+            }
+        }
+        return end;
+    }
+
+    private void searchBox(DrawContext c) {
+        int w = 140;
+        int x = (viewWidth() - w) / 2;
+        int y = columnY() + COL_H + 8;
+        Draw.round(c, x - 1, y - 1, w + 2, 20, 8, BORDER);
+        Draw.round(c, x, y, w, 18, 7, PANEL);
+        String cursor = System.currentTimeMillis() % 1000 < 500 ? "|" : "";
+        Draw.text(c, search.isEmpty() ? "Поиск" : search + cursor, x + 8, y + 5,
+                search.isEmpty() ? GREY : 0xFFFFFFFF);
+    }
+
+    private void slide(double x) {
+        float part = (float) ((x - sliderX) / sliderW);
         slider.set(slider.min + part * (slider.max - slider.min));
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        int x = left();
-        int y = top();
-        for (int i = 0; i < TABS.length; i++) {
-            if (inside(mx, my, x + 10 + i * 81, y + 23, 77, 17)) {
-                tab = i;
-                scroll = 0;
-                opened = null;
-                binding = false;
-                return true;
-            }
-        }
-        if (opened != null) {
-            if (inside(mx, my, x + 10, y + 46, 60, 17)) {
-                opened = null;
-                binding = false;
-            } else if (inside(mx, my, x + 10, y + 68, W - 20, 22)) {
-                binding = true;
-            } else {
-                for (int i = 0; i < opened.settings.size(); i++) {
-                    if (inside(mx, my, x + 10, y + 94 + i * 28, W - 20, 25)) {
-                        Setting s = opened.settings.get(i);
-                        if (s.isBool()) {
-                            s.set(s.on() ? 0 : 1);
-                            Modules.save();
-                        } else {
-                            slider = s;
-                            slide(mx);
-                        }
-                    }
-                }
-            }
-            return true;
-        }
-        if (tab == 3) {
-            for (int i = 0; i < Modules.THEMES.length; i++) {
-                if (inside(mx, my, cardX(i), cardY(i), CARD_W, CARD_H)) {
-                    Modules.theme = i;
-                    Modules.save();
-                    return true;
-                }
-            }
-            return false;
-        }
-        List<Module> page = page();
-        for (int i = 0; i < page.size(); i++) {
-            if (visible(i) && inside(mx, my, cardX(i), cardY(i), CARD_W, CARD_H)) {
-                if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                    opened = page.get(i);
-                } else {
-                    page.get(i).toggle();
-                }
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        double mx = mouseX / scale();
+        double my = mouseY / scale();
+        for (Hit hit : hits) {
+            if (inside(mx, my, hit.x, hit.y, hit.w, hit.h)) {
+                hit.click.run(button);
                 return true;
             }
         }
@@ -250,16 +285,16 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         if (slider != null) {
-            slide(mx);
+            slide(mouseX / scale());
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean mouseReleased(double mx, double my, int button) {
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (slider != null) {
             slider = null;
             Modules.save();
@@ -268,23 +303,37 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
-        if (opened == null && tab != 3) {
-            int max = Math.max(0, (page().size() + 1) / 2 - ROWS);
-            scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(vertical)));
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        double mx = mouseX / scale();
+        for (int i = 0; i < 4; i++) {
+            if (mx >= columnX(i) && mx < columnX(i) + COL_W) {
+                scroll[i] -= (float) vertical * 21;
+            }
         }
         return true;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (binding) {
-            opened.key = keyCode == GLFW.GLFW_KEY_ESCAPE ? -1 : keyCode;
-            binding = false;
+        if (binding != null) {
+            binding.key = keyCode == GLFW.GLFW_KEY_ESCAPE ? -1 : keyCode;
+            binding = null;
             Modules.save();
             return true;
         }
+        if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+            search = search.substring(0, search.length() - 1);
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+        if (binding == null && search.length() < 18 && (Character.isLetterOrDigit(chr) || chr == ' ')) {
+            search += String.valueOf(chr).toLowerCase(Locale.ROOT);
+        }
+        return true;
     }
 
     @Override
