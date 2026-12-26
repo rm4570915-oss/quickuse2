@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "visuals",
+  "version": "${version}",
+  "name": "Visuals",
+  "description": "Cosmetic HUD and effects.",
+  "environment": "client",
+  "mixins": ["visuals.mixins.json"],
+  "entrypoints": { "client": ["com.example.visuals.VisualsClient"] },
+  "depends": { "fabricloader": ">=0.16.9", "minecraft": "1.21.4", "java": ">=21", "fabric-api": "*" }
+}
