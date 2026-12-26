@@ -20,6 +20,7 @@ import java.util.Random;
 public class VisualsClient implements ClientModInitializer {
     private final Random random = new Random();
     private KeyBinding menuKey;
+    private KeyBinding zoomKey;
     private boolean wasOnGround = true;
 
     @Override
@@ -27,6 +28,8 @@ public class VisualsClient implements ClientModInitializer {
         Config.load();
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.visuals.menu",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.visuals"));
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.visuals.zoom",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "category.visuals"));
         HudRenderCallback.EVENT.register((context, counter) -> Hud.render(context));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 
@@ -51,6 +54,7 @@ public class VisualsClient implements ClientModInitializer {
         while (menuKey.wasPressed()) {
             client.setScreen(new MenuScreen());
         }
+        Zoom.held = zoomKey.isPressed();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.isPaused() || player.isSpectator()
                 || player.isInvisible()) {

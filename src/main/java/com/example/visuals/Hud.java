@@ -13,6 +13,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.MathHelper;
 
 import java.util.ArrayDeque;
 import java.util.Locale;
@@ -32,6 +33,9 @@ public final class Hud {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden || client.getDebugHud().shouldShowDebugHud()) {
             return;
+        }
+        if (Config.on(Feature.COMPASS)) {
+            compass(context, client);
         }
         if (Config.on(Feature.WATERMARK)) {
             watermark(context, client);
@@ -119,6 +123,21 @@ public final class Hud {
                     "Скоро сломается: " + stack.getName().getString(),
                     context.getScaledWindowWidth() / 2, context.getScaledWindowHeight() / 2 - 40, 0xFFFF5555);
             return;
+        }
+    }
+
+    private static void compass(DrawContext context, MinecraftClient client) {
+        String[] names = {"Ю", "ЮЗ", "З", "СЗ", "С", "СВ", "В", "ЮВ"};
+        int center = context.getScaledWindowWidth() / 2;
+        panel(context, center - 80, 4, 160, 18);
+        float yaw = client.player.getYaw();
+        for (int i = 0; i < 8; i++) {
+            float diff = MathHelper.wrapDegrees(i * 45 - yaw);
+            if (Math.abs(diff) > 70) {
+                continue;
+            }
+            int color = Math.abs(diff) < 12 ? 0xFF000000 | Config.rgb(0) : 0xFFB0B0C0;
+            context.drawCenteredTextWithShadow(client.textRenderer, names[i], center + Math.round(diff), 10, color);
         }
     }
 

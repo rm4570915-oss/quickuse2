@@ -24,7 +24,9 @@ public final class Config {
         EFFECTS("Таймеры эффектов"),
         COUNTERS("Тотемы, яблоки, жемчуг"),
         CPS("Счётчик кликов (CPS)"),
-        DURABILITY("Предупреждение о поломке");
+        DURABILITY("Предупреждение о поломке"),
+        COMPASS("Компас сверху"),
+        ZOOM("Плавный зум (клавиша C)");
 
         public final String title;
 
@@ -50,6 +52,19 @@ public final class Config {
         save();
     }
 
+    public static String get(String key) {
+        return PROPS.getProperty(key);
+    }
+
+    public static void set(String key, String value) {
+        PROPS.setProperty(key, value);
+        save();
+    }
+
+    public static void setColor(int index) {
+        set("color", Integer.toString(index));
+    }
+
     public static int colorIndex() {
         try {
             return Math.floorMod(Integer.parseInt(PROPS.getProperty("color", "0")), COLORS.length);
@@ -58,19 +73,19 @@ public final class Config {
         }
     }
 
-    public static void nextColor() {
-        PROPS.setProperty("color", Integer.toString((colorIndex() + 1) % COLORS.length));
-        save();
+    public static int fixedColor(int index) {
+        return index == 0 ? rgbRainbow(0) : RGB[index];
+    }
+
+    private static int rgbRainbow(float offset) {
+        float hue = (System.currentTimeMillis() % 4000L) / 4000f + offset;
+        return MathHelper.hsvToRgb(hue - (float) Math.floor(hue), 0.65f, 1f) & 0xFFFFFF;
     }
 
     /** Текущий цвет без прозрачности; offset сдвигает радугу. */
     public static int rgb(float offset) {
         int index = colorIndex();
-        if (index != 0) {
-            return RGB[index];
-        }
-        float hue = (System.currentTimeMillis() % 4000L) / 4000f + offset;
-        return MathHelper.hsvToRgb(hue - (float) Math.floor(hue), 0.65f, 1f) & 0xFFFFFF;
+        return index == 0 ? rgbRainbow(offset) : RGB[index];
     }
 
     public static void load() {
