@@ -26,4 +26,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "overlay-1.0.${{ github.run_number }}" MagmaOverlay/MagmaOverlay-win-x64.zip --repo "$GITHUB_REPOSITORY" --title "Magma Overlay 1.0.${{ github.run_number }}" --notes "Отдельный Windows-оверлей (.NET 8)" --target "$GITHUB_SHA"
+        run: gh release create "overlay-1.0.${{ github.run_number }}" MagmaOverlay-win-x64.zip --repo "$GITHUB_REPOSITORY" --title "Magma Overlay 1.0.${{ github.run_number }}" --notes "Отдельный Windows-оверлей (.NET 8)" --target "$GITHUB_SHA"
