@@ -116,14 +116,14 @@ public final class Hud {
         if (Modules.COORDS.enabled) {
             String pos = String.format(Locale.ROOT, "XYZ %.0f %.0f %.0f",
                     client.player.getX(), client.player.getY(), client.player.getZ());
-            simple(c, Modules.COORDS, 4, 45, pos);
+            simple(c, Modules.COORDS, 4, 40, pos);
         }
         if (Modules.CPS.enabled) {
             long limit = System.currentTimeMillis() - 1000;
             while (!CLICKS.isEmpty() && CLICKS.peek() < limit) {
                 CLICKS.poll();
             }
-            simple(c, Modules.CPS, 4, 69, "CPS " + CLICKS.size());
+            simple(c, Modules.CPS, 4, 60, "CPS " + CLICKS.size());
         }
         if (Modules.TARGET.enabled) {
             target(c, client, sw, sh);
