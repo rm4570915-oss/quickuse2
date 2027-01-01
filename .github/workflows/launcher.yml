@@ -1,0 +1,23 @@
+name: launcher
+on:
+  push:
+    paths: ['MagmaLauncher/**', '.github/workflows/launcher.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test installer with real downloads
+        run: dotnet run --project MagmaLauncher/Tests -- --online
+      - run: dotnet publish MagmaLauncher/App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "launcher-1.0.${{ github.run_number }}" out/MagmaLauncher.exe --title "Magma Launcher 1.0.${{ github.run_number }}" --notes "Установщик Magma Visuals (1.21.4 Fabric)" --target "$GITHUB_SHA"
