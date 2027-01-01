@@ -162,11 +162,11 @@ public final class Effects {
             float delta = context.tickCounter().getTickDelta(false);
             Vec3d head = player.getLerpedPos(delta).add(0, player.getHeight(), 0);
             if (Modules.HAT.enabled) {
-                hat(head.add(0, -0.08, 0));
+                hat(head.add(0, -0.04, 0));
             }
             if (Modules.HALO.enabled) {
                 double bob = Math.sin(now / 400.0) * 0.04;
-                torus(head.add(0, (Modules.HAT.enabled ? 0.65 : 0.35) + bob, 0), 0.32, 0.045, 1f);
+                torus(head.add(0, (Modules.HAT.enabled ? 0.48 : 0.28) + bob, 0), 0.32, 0.045, 1f);
             }
         }
         if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
@@ -239,15 +239,15 @@ public final class Effects {
 
     private static void hat(Vec3d base) {
         int segments = 40;
-        Vec3d top = base.add(0, 0.38, 0);
+        Vec3d top = base.add(0, 0.32, 0);
         for (int i = 0; i < segments; i++) {
             double a1 = i * Math.PI * 2 / segments;
             double a2 = (i + 1) * Math.PI * 2 / segments;
             double mid = (a1 + a2) / 2;
             int color = tint(Modules.color(i / (float) segments),
-                    shade(new Vec3d(Math.cos(mid), 1.4, Math.sin(mid))), 0.82f);
-            quad(around(base, 0.62, a1, 0), around(base, 0.62, a2, 0), top, top, color);
+                    shade(new Vec3d(Math.cos(mid), 1.4, Math.sin(mid))), 0.94f);
+            quad(around(base, 0.55, a1, 0), around(base, 0.55, a2, 0), top, top, color);
         }
-        torus(base, 0.62, 0.018, 1f);
+        torus(base, 0.55, 0.018, 1f);
     }
 }
