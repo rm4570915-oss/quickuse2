@@ -21,13 +21,13 @@ public final class Modules {
 
     public static final Module CROSSHAIR = add("crosshair", "Прицел", "Круг заряда удара", Category.VISUAL, true,
             Setting.slider("radius", "Радиус", 7, 4, 14, 1));
-    public static final Module HIT = add("hit", "Частицы удара", "Вспышка на цели", Category.VISUAL, true,
+    public static final Module HIT = add("hit", "Частицы удара", "3D-кристаллы из цели", Category.VISUAL, true,
             Setting.slider("count", "Количество", 25, 5, 60, 5));
     public static final Module HIT_SOUND = add("hitsound", "Звук удара", "Щелчок при ударе", Category.VISUAL, false,
             Setting.slider("pitch", "Высота", 1.5f, 0.5f, 2f, 0.1f));
     public static final Module JUMP = add("jump", "Круг прыжка", "Кольцо под ногами", Category.VISUAL, true,
             Setting.slider("radius", "Радиус", 0.9f, 0.4f, 2f, 0.1f));
-    public static final Module TRAIL = add("trail", "След", "Виден от 3-го лица", Category.VISUAL, false);
+    public static final Module TRAIL = add("trail", "След", "Объёмная лента (F5)", Category.VISUAL, false);
     public static final Module HAT = add("hat", "Шляпа", "Конус над головой (F5)", Category.VISUAL, false);
     public static final Module HALO = add("halo", "Нимб", "Кольцо над головой (F5)", Category.VISUAL, false);
     public static final Module FIREFLIES = add("fireflies", "Светлячки", "Частицы вокруг вас", Category.VISUAL, false,

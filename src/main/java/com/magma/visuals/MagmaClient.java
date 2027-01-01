@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -27,6 +28,7 @@ public class MagmaClient implements ClientModInitializer {
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "Magma Visuals"));
         HudRenderCallback.EVENT.register((context, counter) -> Hud.render(context));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(Effects::render);
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (player instanceof ClientPlayerEntity self && world instanceof ClientWorld clientWorld
                     && !player.isSpectator()) {
