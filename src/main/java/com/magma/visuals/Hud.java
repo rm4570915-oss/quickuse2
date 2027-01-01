@@ -92,7 +92,7 @@ public final class Hud {
     }
 
     private static void panel(DrawContext c, int x, int y, int w, int h) {
-        Draw.round(c, x, y, w, h, 7, BG);
+        Draw.slab(c, x, y, w, h, 7, BG, 3);
         Draw.round(c, x + 2, y + 5, 2, h - 10, 1, Modules.color(y / 300f));
     }
 
@@ -166,7 +166,7 @@ public final class Hud {
     /** Плашка с цветной точкой. */
     private static int chip(DrawContext c, int x, int y, String text) {
         int w = chipWidth(text);
-        Draw.round(c, x, y, w, 15, 5, 0xE6181B29);
+        Draw.slab(c, x, y, w, 15, 5, BG, 2);
         Draw.round(c, x + 6, y + 6, 4, 4, 2, Modules.color(x / 400f));
         Draw.text(c, text, x + 14, y + 4, 0xFFFFFFFF);
         return w + 3;
@@ -226,7 +226,7 @@ public final class Hud {
         String text = showMessage ? message : LocalTime.now().format(DateTimeFormatter.ofPattern(format));
         int w = Math.round(Anim.to("hud.island", Draw.width(text) + 28, 12f));
         place(Modules.ISLAND, (sw - w) / 2, 4, w, 16, (x, y) -> {
-            Draw.round(c, x, y, w, 16, 8, 0xF0181B29);
+            Draw.slab(c, x, y, w, 16, 8, 0xF0181B29, 2);
             Draw.round(c, x + 7, y + 5, 6, 6, 3, Modules.color(0));
             c.enableScissor(x, y, x + w - 6, y + 16);
             Draw.text(c, text, x + 19, y + 4, 0xFFFFFFFF);
@@ -339,8 +339,10 @@ public final class Hud {
 
     private static void key(DrawContext c, String label, KeyBinding binding, int x, int y, int w) {
         float press = Anim.to("hud.key." + label, binding.isPressed() ? 1f : 0f, 18f);
-        Draw.round(c, x, y, w, 20, 4, Anim.mix(BG, Modules.color(x / 300f), press));
-        Draw.text(c, label, x + (w - Draw.width(label)) / 2, y + 6, 0xFFFFFFFF);
+        // нажатая клавиша уходит вниз, как настоящая
+        int sink = Math.round(press * 3);
+        Draw.slab(c, x, y + sink - 1, w, 19, 4, Anim.mix(BG, Modules.color(x / 300f), press), 3 - sink);
+        Draw.text(c, label, x + (w - Draw.width(label)) / 2, y + 5 + sink, 0xFFFFFFFF);
     }
 
     private static void compass(DrawContext c, MinecraftClient client, int sw) {

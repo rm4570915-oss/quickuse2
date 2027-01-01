@@ -118,7 +118,7 @@ public class MenuScreen extends Screen {
         int x = columnX(column);
         int y = columnY() + Math.round((1f - appear) * 40);
 
-        Draw.round(c, x - 1, y - 1, COL_W + 2, COL_H + 2, 13, BORDER);
+        Draw.slab(c, x - 1, y - 1, COL_W + 2, COL_H + 2, 13, BORDER, 4);
         Draw.round(c, x, y, COL_W, COL_H, 12, PANEL);
         for (int i = 0; i < 3; i++) {
             Draw.round(c, x + 9, y + 9 + i * 3, 2, 1, 0, Modules.color(i * 0.1f));
@@ -126,7 +126,7 @@ public class MenuScreen extends Screen {
         }
         center(c, TITLES[column], x + COL_W / 2, y + 9, 0xFFFFFFFF);
 
-        int top = y + 26;
+        int top = y + 24;
         int bottom = y + COL_H - 8;
         scroll[column] = Math.max(0, Math.min(maxScroll[column], scroll[column]));
         float offset = Anim.to("menu.scroll" + column, scroll[column], 18f);
@@ -138,13 +138,13 @@ public class MenuScreen extends Screen {
         c.getMatrices().push();
         c.getMatrices().scale(s, s, 1f);
 
-        int cursor = top - Math.round(offset);
+        int cursor = top + 2 - Math.round(offset);
         if (column == 3) {
             for (int i = 0; i < Modules.THEMES.length; i++) {
                 int index = i;
                 boolean active = i == Modules.theme;
                 boolean hover = inside(mx, my, x + 6, cursor, COL_W - 12, 18);
-                Draw.round(c, x + 6, cursor, COL_W - 12, 18, 7, active ? ON : hover ? HOVER : ROW);
+                Draw.slab(c, x + 6, cursor, COL_W - 12, 18, 7, active ? ON : hover ? HOVER : ROW, 2);
                 Draw.text(c, Modules.THEMES[i], x + 13, cursor + 5, active ? 0xFFFFFFFF : GREY);
                 Draw.round(c, x + COL_W - 30, cursor + 5, 8, 8, 4, Modules.color(i, 0.75f));
                 Draw.round(c, x + COL_W - 19, cursor + 5, 8, 8, 4, Modules.color(i, 0.25f));
@@ -190,13 +190,15 @@ public class MenuScreen extends Screen {
             tooltip = m.about;
         }
 
-        Draw.round(c, x, y, w, h, 7, Anim.mix(Anim.mix(ROW, HOVER, glow), ON, on));
+        // под курсором плитка приподнимается
+        int lift = Math.round(glow * 2);
+        Draw.slab(c, x, y - lift, w, h, 7, Anim.mix(Anim.mix(ROW, HOVER, glow), ON, on), 2 + lift);
         int shift = Math.round(glow * 2);
-        Draw.text(c, m.name, x + 7 + shift, y + 5, Anim.mix(GREY, 0xFFFFFFFF, on));
+        Draw.text(c, m.name, x + 7 + shift, y + 5 - lift, Anim.mix(GREY, 0xFFFFFFFF, on));
         if (m.enabled) {
-            Draw.round(c, x + w - 17, y + 8, 3, 3, 1, Modules.color(0));
+            Draw.round(c, x + w - 17, y + 8 - lift, 3, 3, 1, Modules.color(0));
         }
-        Draw.text(c, open ? "˅" : "›", x + w - 9, y + 4, 0xFFFFFFFF);
+        Draw.text(c, open ? "˅" : "›", x + w - 9, y + 4 - lift, 0xFFFFFFFF);
         hit(x, y, w, 18, top, bottom, button -> {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || (button == 0 && mx >= x + w - 13)) {
                 expanded = expanded == m ? null : m;
@@ -259,7 +261,7 @@ public class MenuScreen extends Screen {
         int w = 140;
         int x = (viewWidth() - w) / 2;
         int y = columnY() + COL_H + 8;
-        Draw.round(c, x - 1, y - 1, w + 2, 20, 8, BORDER);
+        Draw.slab(c, x - 1, y - 1, w + 2, 20, 8, BORDER, 3);
         Draw.round(c, x, y, w, 18, 7, PANEL);
         String cursor = System.currentTimeMillis() % 1000 < 500 ? "|" : "";
         Draw.text(c, search.isEmpty() ? "Поиск" : search + cursor, x + 8, y + 5,

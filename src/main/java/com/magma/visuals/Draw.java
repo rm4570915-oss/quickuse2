@@ -46,6 +46,19 @@ public final class Draw {
         c.getMatrices().pop();
     }
 
+    /** Объёмная плитка: мягкая тень, боковая грань толщиной depth и блик сверху. */
+    public static void slab(DrawContext c, int x, int y, int w, int h, int radius, int color, int depth) {
+        for (int i = 3; i > 0; i--) {
+            round(c, x - i, y - i + depth + 2, w + i * 2, h + i * 2, radius + i, 0x18000000);
+        }
+        if (depth > 0) {
+            round(c, x, y + depth, w, h, radius, Anim.mix(color, 0xFF05060A, 0.55f));
+        }
+        round(c, x, y, w, h, radius, color);
+        int edge = Math.min(radius, w / 2);
+        c.fill(x + edge, y, x + w - edge, y + 1, 0x38FFFFFF);
+    }
+
     private static Text styled(String s) {
         return Text.literal(s).setStyle(FONT);
     }
