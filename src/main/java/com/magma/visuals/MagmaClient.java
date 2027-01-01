@@ -18,7 +18,6 @@ import java.util.Set;
 
 public class MagmaClient implements ClientModInitializer {
     private final Set<Module> held = new HashSet<>();
-    private final BridgeWriter bridge = new BridgeWriter();
     private KeyBinding menuKey;
 
     @Override
@@ -57,6 +56,5 @@ public class MagmaClient implements ClientModInitializer {
             }
         }
         Effects.tick(client);
-        bridge.tick(client);
     }
 }

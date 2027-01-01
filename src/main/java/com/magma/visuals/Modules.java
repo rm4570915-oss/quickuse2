@@ -38,8 +38,6 @@ public final class Modules {
     public static final Module FPS_BOOST = add("fps", "Режим FPS", "Меньше лишней графики", Category.UTILITY, false);
     public static final Module DURABILITY = add("durability", "Поломка", "Предупредит заранее", Category.UTILITY, true,
             Setting.slider("percent", "Порог, %", 10, 5, 30, 5));
-    public static final Module BRIDGE = add("bridge", "Мост для оверлея",
-            "Пишет magmavisuals-state.json для Magma Overlay", Category.UTILITY, false);
 
     public static final Module ISLAND = add("island", "Островок", "Время и уведомления", Category.HUD, true,
             Setting.bool("seconds", "Секунды", false));
